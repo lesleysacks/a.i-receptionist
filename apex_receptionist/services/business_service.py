@@ -28,7 +28,7 @@ class BusinessService:
 
     BUSINESS_FIELDS = {
         "name", "industry", "description", "website", "email", "phone", "address", "city", "country",
-        "owner_name", "owner_phone", "whatsapp_number", "timezone", "language", "currency", "booking_enabled",
+        "owner_name", "owner_phone", "whatsapp_number", "meta_phone_number_id", "timezone", "language", "currency", "booking_enabled",
         "booking_duration", "website_chat_enabled", "whatsapp_enabled", "voice_enabled", "email_enabled",
         "opening_hours", "logo_url",
     }
@@ -70,6 +70,18 @@ class BusinessService:
         with get_session() as session:
             return session.scalar(select(Business).where(Business.whatsapp_number == normalized))
 
+    @staticmethod
+    def get_by_meta_phone_number_id(phone_number_id: str) -> Business | None:
+        """Resolve the business that owns a Meta Cloud API phone_number_id, or None.
+
+        Never falls back to another tenant when the id is unknown or missing.
+        """
+        phone_number_id = (phone_number_id or "").strip()
+        if not phone_number_id:
+            return None
+        with get_session() as session:
+            return session.scalar(select(Business).where(Business.meta_phone_number_id == phone_number_id))
+
     @classmethod
     def create_business(cls, data: dict[str, Any]) -> Business:
         """Create a new tenant from explicitly allowed fields."""
@@ -87,7 +99,7 @@ class BusinessService:
                 session.flush()
                 return business
         except IntegrityError as exc:
-            raise ValidationError("That WhatsApp number is already assigned to another business.") from exc
+            raise ValidationError("That WhatsApp number or Meta phone number ID is already assigned to another business.") from exc
 
     @classmethod
     def update_business(cls, business_id: int, data: dict[str, Any]) -> Business:
@@ -108,7 +120,7 @@ class BusinessService:
                 session.flush()
                 return business
         except IntegrityError as exc:
-            raise ValidationError("That WhatsApp number is already assigned to another business.") from exc
+            raise ValidationError("That WhatsApp number or Meta phone number ID is already assigned to another business.") from exc
 
     @staticmethod
     def _clean_business_fields(data: dict[str, Any]) -> dict[str, Any]:
@@ -118,6 +130,11 @@ class BusinessService:
             if field == "whatsapp_number":
                 normalized = validators.normalize_phone(value) if value else None
                 payload[field] = normalized or None
+            elif field == "meta_phone_number_id":
+                cleaned = str(value).strip() if value else ""
+                if cleaned and not cleaned.isdigit():
+                    raise ValidationError("Meta phone number ID must contain digits only.")
+                payload[field] = cleaned or None
             elif isinstance(value, str):
                 payload[field] = value.strip()
             else:

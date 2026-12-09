@@ -21,9 +21,10 @@ from services.booking_service import BookingService
 from services.business_service import BusinessService
 from services.ai_service import AIService
 from services.conversation_service import ConversationService
-from services.jobs import enqueue_owner_notification, enqueue_booking_reminder
+from services.jobs import enqueue_owner_notification, enqueue_booking_reminder, enqueue_meta_message
 from services.logging_setup import configure_logging
 from services.observability import init_sentry
+from apex_receptionist.adapters import meta_whatsapp
 from apex_receptionist.adapters.twilio_webhook import is_valid_twilio_signature
 from apex_receptionist.models.processed_webhook import ProcessedWebhook
 from routes.admin import admin_bp
@@ -205,6 +206,81 @@ def whatsapp():
         extra={"event": "whatsapp_inbound", "business_id": business.id, "outcome": "handled"},
     )
     return str(resp)
+
+
+# -----------------------------
+# Meta WhatsApp Cloud API webhook
+# -----------------------------
+def _claim_webhook(provider: str, message_id: str) -> bool:
+    """Atomically record a provider message id; False if it was already claimed.
+
+    Claiming before enqueueing (rather than after) means two concurrent Meta
+    retries cannot both be processed, which would produce a duplicate reply.
+    """
+    try:
+        with get_session() as session:
+            session.add(ProcessedWebhook(provider=provider, provider_message_id=message_id))
+        return True
+    except IntegrityError:
+        return False
+
+
+def _release_webhook(provider: str, message_id: str) -> None:
+    """Forget a claim so a provider retry can be processed after our own failure."""
+    with get_session() as session:
+        found = session.scalar(
+            select(ProcessedWebhook).where(
+                ProcessedWebhook.provider == provider,
+                ProcessedWebhook.provider_message_id == message_id,
+            )
+        )
+        if found is not None:
+            session.delete(found)
+
+
+@app.route("/webhooks/meta", methods=["GET", "POST"])
+@csrf.exempt
+def meta_webhook():
+    if request.method == "GET":
+        challenge = meta_whatsapp.verification_challenge(request.args, os.getenv("META_VERIFY_TOKEN"))
+        if challenge is None:
+            logger.warning("Rejected Meta webhook verification request")
+            return "Forbidden", 403
+        return challenge, 200, {"Content-Type": "text/plain"}
+
+    # Verify the signature over the exact raw bytes before parsing anything.
+    if not meta_whatsapp.is_valid_signature(
+        request.get_data(), request.headers.get("X-Hub-Signature-256"), os.getenv("META_APP_SECRET")
+    ):
+        logger.warning("Rejected Meta webhook with invalid or missing signature")
+        return "Invalid request", 403
+
+    retry_needed = False
+    for message in meta_whatsapp.parse_inbound(request.get_json(silent=True)):
+        if not _claim_webhook(meta_whatsapp.PROVIDER, message.message_id):
+            continue  # Meta delivers at least once; this one is already handled
+        business = BusinessService.get_by_meta_phone_number_id(message.phone_number_id)
+        if business is None:
+            logger.warning(
+                "Inbound Meta message for unrecognized phone_number_id=%s from %s",
+                message.phone_number_id, _mask(message.wa_id),
+            )
+            continue
+        g.business_id = business.id
+        outcome = enqueue_meta_message(
+            business.id, message.wa_id, message.text, message.phone_number_id, message.supported
+        )
+        if outcome == "inline_error":
+            # Nothing was handled: release the claim and ask Meta to redeliver.
+            _release_webhook(meta_whatsapp.PROVIDER, message.message_id)
+            retry_needed = True
+        logger.info(
+            "Handled inbound Meta WhatsApp",
+            extra={"event": "meta_inbound", "business_id": business.id, "outcome": outcome},
+        )
+    if retry_needed:
+        return "Temporary failure", 500
+    return "OK", 200
 
 
 # -----------------------------

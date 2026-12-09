@@ -46,15 +46,18 @@ def get_queue():
     return Queue(QUEUE_NAME, connection=conn)
 
 
-def _enqueue(func_path: str, *args) -> str:
-    """Enqueue a job with bounded retries, or run inline as a safe fallback."""
+def _enqueue(func_path: str, *args, retry: bool = True) -> str:
+    """Enqueue a job with bounded retries, or run inline as a safe fallback.
+
+    Pass ``retry=False`` for jobs that are not safe to run twice.
+    """
     queue = get_queue()
     if queue is None:
         return _run_inline(func_path, *args)
     try:
         from rq import Retry
 
-        queue.enqueue(func_path, *args, retry=Retry(max=3, interval=[10, 30, 60]))
+        queue.enqueue(func_path, *args, retry=Retry(max=3, interval=[10, 30, 60]) if retry else None)
         logger.info("Enqueued job %s args=%s", func_path, args)
         return "enqueued"
     except Exception:
@@ -63,9 +66,10 @@ def _enqueue(func_path: str, *args) -> str:
 
 
 def _run_inline(func_path: str, *args) -> str:
-    from services import notifications
+    import importlib
 
-    func = getattr(notifications, func_path.rsplit(".", 1)[-1])
+    module_path, _, func_name = func_path.rpartition(".")
+    func = getattr(importlib.import_module(module_path), func_name)
     try:
         func(*args)
     except Exception:
@@ -80,3 +84,12 @@ def enqueue_owner_notification(booking_id: int) -> str:
 
 def enqueue_booking_reminder(booking_id: int) -> str:
     return _enqueue("services.notifications.send_booking_reminder", booking_id)
+
+
+def enqueue_meta_message(business_id: int, wa_id: str, text: str, phone_number_id: str, supported: bool = True) -> str:
+    """Queue the reply to one inbound Meta message. Not retried by RQ (see meta_jobs)."""
+    return _enqueue(
+        "apex_receptionist.services.meta_jobs.process_meta_message",
+        business_id, wa_id, text, phone_number_id, supported,
+        retry=False,
+    )

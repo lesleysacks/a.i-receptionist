@@ -28,6 +28,8 @@ class Business(Base):
     owner_name: Mapped[str | None] = mapped_column(String(160))
     owner_phone: Mapped[str | None] = mapped_column(String(64))
     whatsapp_number: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    # Meta WhatsApp Cloud API "phone_number_id" (not the phone number itself). Routes inbound Meta webhooks.
+    meta_phone_number_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     timezone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
     language: Mapped[str] = mapped_column(String(16), default="en", nullable=False)
     currency: Mapped[str] = mapped_column(String(8), default="USD", nullable=False)

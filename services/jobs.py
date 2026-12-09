@@ -3,6 +3,7 @@
 from apex_receptionist.services.jobs import (
     QUEUE_NAME,
     enqueue_booking_reminder,
+    enqueue_meta_message,
     enqueue_owner_notification,
     get_queue,
     get_redis_connection,
@@ -12,6 +13,7 @@ from apex_receptionist.services.jobs import (
 __all__ = [
     "QUEUE_NAME",
     "enqueue_booking_reminder",
+    "enqueue_meta_message",
     "enqueue_owner_notification",
     "get_queue",
     "get_redis_connection",

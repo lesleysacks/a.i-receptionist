@@ -17,6 +17,7 @@ from apex.wsgi import application as django_app  # noqa: E402
 
 FLASK_PREFIXES = (
     "/whatsapp",
+    "/webhooks",
     "/leads",
     "/admin",
     "/dashboard",
