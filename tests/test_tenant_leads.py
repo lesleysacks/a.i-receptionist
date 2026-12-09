@@ -11,7 +11,7 @@ CUSTOMER = "whatsapp:+27831234567"
 
 def _book(business_id, name, service):
     cs = ConversationService(ai_service=FakeAI(), state_store={})
-    for msg in ("book", name, "2026-12-30 14:00", service, "yes"):
+    for msg in ("book", name, "2099-12-30 14:00", service, "yes"):
         cs.handle(business_id, CUSTOMER, msg)
 
 

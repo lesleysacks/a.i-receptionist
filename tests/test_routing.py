@@ -32,7 +32,7 @@ def test_second_known_number_routes_to_business_b(make_business, app_client):
     biz_b = make_business(name="Business B", services=["Photography"], whatsapp_number=NUMBER_B)
 
     # Drive a booking through Business B's number.
-    for msg in ("book", "Bob", "2026-12-30 14:00", "Photography", "yes"):
+    for msg in ("book", "Bob", "2099-12-30 14:00", "Photography", "yes"):
         whatsapp_post(app_client, msg, CUSTOMER, NUMBER_B)
 
     with get_session() as session:
@@ -66,6 +66,6 @@ def test_routing_is_cross_tenant_isolated(make_business, app_client):
 
     whatsapp_post(app_client, "book", CUSTOMER, NUMBER_A)
     whatsapp_post(app_client, "Alice", CUSTOMER, NUMBER_A)
-    prompt = _reply(whatsapp_post(app_client, "2026-12-30 14:00", CUSTOMER, NUMBER_A))
+    prompt = _reply(whatsapp_post(app_client, "2099-12-30 14:00", CUSTOMER, NUMBER_A))
     assert "PLC Programming" in prompt
     assert "Photography" not in prompt

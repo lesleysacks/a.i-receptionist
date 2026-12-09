@@ -26,7 +26,7 @@ def test_full_booking_flow_persists_lead(make_business):
     r2 = cs.handle(business_id, SENDER, "John Smith")
     assert "date" in r2.lower()
 
-    r3 = cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    r3 = cs.handle(business_id, SENDER, "2099-12-30 14:00")
     assert "service" in r3.lower()
     # Only the configured services should be offered.
     assert "PLC Programming" in r3 and "Factory Automation" in r3
@@ -34,7 +34,7 @@ def test_full_booking_flow_persists_lead(make_business):
     r4 = cs.handle(business_id, SENDER, "Factory Automation")
     # Summary + confirmation request, before anything is persisted.
     assert "confirm" in r4.lower()
-    assert "John Smith" in r4 and "Factory Automation" in r4 and "2026-12-30 14:00" in r4
+    assert "John Smith" in r4 and "Factory Automation" in r4 and "2099-12-30 14:00" in r4
 
     # Nothing persisted until the customer confirms.
     with get_session() as session:
@@ -61,7 +61,7 @@ def test_full_booking_flow_persists_lead(make_business):
 def test_booking_visible_on_leads_dashboard(make_business, make_admin, app_client):
     business_id = make_business(name="Genai", services=["PLC Programming"])
     cs = _service()
-    for msg in ("book", "Jane Doe", "2026-12-01 10:00", "PLC Programming", "yes"):
+    for msg in ("book", "Jane Doe", "2099-12-01 10:00", "PLC Programming", "yes"):
         cs.handle(business_id, SENDER, msg)
 
     from tests.conftest import login

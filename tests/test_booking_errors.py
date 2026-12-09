@@ -54,7 +54,7 @@ def test_unknown_service_is_rejected(make_business):
     business_id = make_business(services=["PLC Programming", "Factory Automation"])
     cs = _service()
     _start_to_date(cs, business_id)
-    cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    cs.handle(business_id, SENDER, "2099-12-30 14:00")
 
     reply = cs.handle(business_id, SENDER, "Photography")
     assert "couldn't find that service" in reply.lower()
@@ -87,7 +87,7 @@ def test_start_over_restarts_flow(make_business):
     business_id = make_business(services=["PLC Programming"])
     cs = _service()
     _start_to_date(cs, business_id)
-    cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    cs.handle(business_id, SENDER, "2099-12-30 14:00")
 
     reply = cs.handle(business_id, SENDER, "start over")
     assert cs._states[(business_id, SENDER)].step == ASK_NAME
@@ -98,7 +98,7 @@ def test_change_service_at_confirmation_does_not_corrupt_state(make_business):
     business_id = make_business(services=["PLC Programming", "Factory Automation"])
     cs = _service()
     _start_to_date(cs, business_id)
-    cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    cs.handle(business_id, SENDER, "2099-12-30 14:00")
     cs.handle(business_id, SENDER, "PLC Programming")  # now at CONFIRM
 
     reply = cs.handle(business_id, SENDER, "Actually, I want a different service")
@@ -119,7 +119,7 @@ def test_decline_at_confirmation_cancels(make_business):
     business_id = make_business(services=["PLC Programming"])
     cs = _service()
     _start_to_date(cs, business_id)
-    cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    cs.handle(business_id, SENDER, "2099-12-30 14:00")
     cs.handle(business_id, SENDER, "PLC Programming")
 
     reply = cs.handle(business_id, SENDER, "no")
@@ -149,7 +149,7 @@ def test_flow_requests_missing_fields_in_order(make_business):
     assert "date" in ask_date.lower()
     assert cs._states[(business_id, SENDER)].step == ASK_DATE
 
-    ask_service = cs.handle(business_id, SENDER, "2026-12-30 14:00")
+    ask_service = cs.handle(business_id, SENDER, "2099-12-30 14:00")
     assert "service" in ask_service.lower()
     assert cs._states[(business_id, SENDER)].step == ASK_SERVICE
 

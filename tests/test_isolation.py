@@ -55,7 +55,7 @@ def test_customer_of_business_a_cannot_get_business_b_service(make_business):
     cs = _service()
     cs.handle(biz_a, CUSTOMER, "book")
     cs.handle(biz_a, CUSTOMER, "Alice")
-    prompt = cs.handle(biz_a, CUSTOMER, "2026-12-30 14:00")
+    prompt = cs.handle(biz_a, CUSTOMER, "2099-12-30 14:00")
     # Business A's service prompt must not advertise Business B's service.
     assert "PLC Programming" in prompt
     assert "Photography" not in prompt
@@ -70,7 +70,7 @@ def test_bookings_are_scoped_to_their_business(make_business):
     biz_b = make_business(name="Business B", services=["Photography"])
 
     cs = _service()
-    for msg in ("book", "Alice", "2026-12-30 14:00", "PLC Programming", "yes"):
+    for msg in ("book", "Alice", "2099-12-30 14:00", "PLC Programming", "yes"):
         cs.handle(biz_a, CUSTOMER, msg)
 
     with get_session() as session:

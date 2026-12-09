@@ -23,7 +23,7 @@ def test_state_survives_application_restart(make_business):
     cs1 = _cs()
     cs1.handle(business_id, CUSTOMER, "book")
     cs1.handle(business_id, CUSTOMER, "Alice")
-    cs1.handle(business_id, CUSTOMER, "2026-12-30 14:00")
+    cs1.handle(business_id, CUSTOMER, "2099-12-30 14:00")
 
     # Simulate a restart: a brand-new service instance with no in-memory state.
     cs2 = _cs()
@@ -65,7 +65,7 @@ def test_state_is_business_scoped(make_business):
 def test_duplicate_confirmation_does_not_duplicate_booking(make_business):
     business_id = make_business(name="Business A", services=["PLC Programming"])
     cs = _cs()
-    for msg in ("book", "Alice", "2026-12-30 14:00", "PLC Programming"):
+    for msg in ("book", "Alice", "2099-12-30 14:00", "PLC Programming"):
         cs.handle(business_id, CUSTOMER, msg)
 
     # First and second "yes" (e.g. a network retry).
